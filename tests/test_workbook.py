@@ -133,6 +133,23 @@ def test_workbook_round_trip(tmp_path):
     }
 
 
+def notes_of(path):
+    return {r[0].value: r[1].value for r in load_workbook(path)["_notes"].iter_rows(min_row=2)}
+
+
+def test_notes_only_cover_runs_in_the_workbook(tmp_path):
+    make_batch(tmp_path, {"a": ("m\n1\n", "ok"), "b": ("", "error"), "c": ("", "error")})
+    spec = wb(sheet("A", ["a", "b"]), unassigned="ignore")
+    (path,) = build_workbooks([spec], ["a", "b", "c", "d"], tmp_path).paths
+    assert notes_of(path) == {"b": "omitted"}
+
+
+def test_notes_include_failed_unassigned_sheet_run(tmp_path):
+    make_batch(tmp_path, {"a": ("m\n1\n", "ok"), "b": ("", "error")})
+    (path,) = build_workbooks([wb(sheet("A", ["a"]))], ["a", "b"], tmp_path).paths
+    assert notes_of(path) == {"b": "omitted"}
+
+
 def test_blocks_layout_side_by_side(tmp_path):
     make_batch(tmp_path, {"a": ("m,v\nJan,1\n", "ok"), "b": ("m,v\nJan,2\nFeb,3\n", "ok")})
     spec = wb(sheet("S", ["*"], mode="aggregate", key=["m"], layout="blocks"))

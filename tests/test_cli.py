@@ -118,6 +118,10 @@ def test_successful_batch_exits_0(env, fake_session, monkeypatch):
         (["export", "--clean"], "--clean needs --format xlsx"),
         (["export", "--clean", "--format", "xlsx", "--only", "a"], "--clean cannot be combined with --only"),
         (["build-xlsx", "--batch", "x", "--clean", "--workbook", "w"], "--clean cannot be combined with --workbook"),
+        (["export", "--workbook", "w", "--format", "csv"], "--workbook needs --format xlsx"),
+        (["export", "--workbook", "nope"], "unknown workbook 'nope'"),
+        (["export", "--workbook", "w", "--only", "a", "--dry-run"], "--workbook cannot be combined with --only"),
+        (["export", "--workbook", "w", "--clean"], "--clean cannot be combined with --workbook"),
     ],
 )
 def test_clean_refusals(env, capsys, argv, message):
@@ -133,7 +137,7 @@ def test_clean_skipped_when_run_failed(env, fake_session, monkeypatch):
     monkeypatch.setattr(export, "build", lambda cfg, batch_dir, **k: built.append(k))
     with pytest.raises(SystemExit):
         main(["export", "--format", "xlsx", "--clean"])
-    assert built == [{"only": None, "clean": False}]
+    assert built == [{"workbook": None, "only": None, "clean": False}]
 
 
 def test_build_xlsx_only_wiring(env, monkeypatch):
@@ -397,3 +401,42 @@ def test_sigterm_becomes_keyboard_interrupt(env, monkeypatch):
             seen[0](signal.SIGTERM, None)
     finally:
         signal.signal(signal.SIGTERM, old)
+
+
+TWO_WORKBOOKS = """
+page: P
+visual: V
+runs:
+  - label: a
+  - label: b
+  - label: c
+workbooks:
+  - name: wa
+    unassigned: ignore
+    sheets:
+      - {name: A, runs: ["a"]}
+  - name: wbc
+    unassigned: ignore
+    sheets:
+      - {name: B, runs: ["b"]}
+      - {name: C, runs: ["c"]}
+"""
+
+
+def test_export_workbook_runs_only_its_runs(env, capsys):
+    (env / "config.yaml").write_text(TWO_WORKBOOKS)
+    with pytest.raises(SystemExit):
+        main(["export", "--dry-run", "--workbook", "wbc"])
+    out = capsys.readouterr().out
+    assert "2 runs" in out and "workbook wbc:" in out and "workbook wa" not in out
+
+
+def test_export_workbook_wiring(env, fake_session, monkeypatch):
+    (env / "config.yaml").write_text(TWO_WORKBOOKS)
+    ran, built = [], []
+    monkeypatch.setattr(export, "run_batch", lambda s, runs, *a, **k: ran.append([r.label for r in runs]) or 0)
+    monkeypatch.setattr(export, "build", lambda cfg, batch_dir, **k: built.append(k))
+    with pytest.raises(SystemExit):
+        main(["export", "--workbook", "wa"])
+    assert ran == [["a"]]
+    assert built == [{"workbook": "wa", "only": None, "clean": False}]

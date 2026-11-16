@@ -40,12 +40,15 @@ def build_workbooks(
         if workbook and spec.name != workbook:
             continue
         plan_workbook(spec, labels)  # validate against the full config even for a partial build
+        plans = plan_workbook(spec, scope, partial=partial)
+        members = {lb for plan in plans for lb in plan.labels}
         notes: list[Note] = [
-            Note(lb, "omitted", manifest.get(lb, {}).get("status") or "not run") for lb in scope if lb not in usable
+            Note(lb, "omitted", manifest.get(lb, {}).get("status") or "not run")
+            for lb in scope if lb in members and lb not in usable
         ]
         notes += [Note(lb, "suspect", manifest[lb]["note"]) for lb in usable if manifest[lb]["status"] == "suspect"]
         sheets: list[SheetEntry] = []
-        for plan in plan_workbook(spec, scope, partial=partial):
+        for plan in plans:
             frames = {lb: read_run(batch_dir, usable[lb]) for lb in plan.labels if lb in usable}
             if frames:
                 consumed.update(frames)

@@ -82,6 +82,7 @@ runs:
       - {level: report, table: Product, column: Category, values: [Retail]}
 
 # Optional Excel workbooks, built with `export --format xlsx` or `build-xlsx --batch NAME` (CSVs are kept; --clean deletes them).
+# `export --workbook NAME` builds only that workbook, running only its runs.
 # With --only PREFIX the build is partial: <name>.partial.xlsx from matching runs only; the main workbook is untouched.
 # Runs are matched by label glob. Runs on no sheet get their own sheet (unassigned: sheet | ignore | error).
 # A sheet named after its run needs a label of at most 31 characters, including its path.
