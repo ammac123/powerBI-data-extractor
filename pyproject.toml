@@ -1,6 +1,6 @@
 [project]
 name = "pbi-interaction"
-version = "0.1.0"
+version = "1.1.0"
 description = "Drive an embedded Power BI report in a browser and export filtered visual data to CSV"
 readme = "README.md"
 authors = [
